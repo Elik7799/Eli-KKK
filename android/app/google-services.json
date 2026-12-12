@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "656818815",
+    "project_id": "eli-kkk",
+    "storage_bucket": "eli-kkk.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:656818815:android:465b4394a157b148b1354a",
+        "android_client_info": {
+          "package_name": "com.example.flutter_application_1"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDKJzGMGWK24IQQR17J1L_xYta4vnXiFR8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
