@@ -444,8 +444,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
   int category = 0;
-  int catalogPage = 0;
-  static const int catalogPageSize = 12;
   String query = '';
   String libraryStatus = 'Все';
   final categoryNames = ['Все', 'Фильмы', 'Сериалы', 'Книги', 'Игры'];
@@ -498,14 +496,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget buildCatalog() {
     final items = catalog;
-    final totalPages = (items.length / catalogPageSize).ceil();
-    final safePage = totalPages == 0
-        ? 0
-        : catalogPage.clamp(0, totalPages - 1);
-    final startIndex = safePage * catalogPageSize;
-    final endIndex = (startIndex + catalogPageSize).clamp(0, items.length);
-    final pageItems = items.sublist(startIndex, endIndex);
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -514,10 +504,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const Text('Все любимые истории в одном месте', style: TextStyle(color: Colors.white60)),
         const SizedBox(height: 18),
         TextField(
-          onChanged: (v) => setState(() {
-            query = v;
-            catalogPage = 0;
-          }),
+          onChanged: (v) => setState(() => query = v),
           decoration: const InputDecoration(hintText:'Поиск фильмов, сериалов, книг и игр...', prefixIcon: Icon(Icons.search)),
         ),
         const SizedBox(height: 14),
@@ -525,14 +512,7 @@ class _HomeScreenState extends State<HomeScreen> {
           scrollDirection: Axis.horizontal,
           child: Row(children: List.generate(categoryNames.length, (i) => Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(
-              label: Text(categoryNames[i]),
-              selected: category == i,
-              onSelected: (_) => setState(() {
-                category = i;
-                catalogPage = 0;
-              }),
-            ),
+            child: ChoiceChip(label: Text(categoryNames[i]), selected: category == i, onSelected: (_) => setState(() => category = i)),
           ))),
         ),
         const SizedBox(height: 16),
@@ -540,50 +520,13 @@ class _HomeScreenState extends State<HomeScreen> {
         const SizedBox(height: 10),
         Expanded(child: items.isEmpty
           ? const EmptyState(icon: Icons.search_off, title:'Ничего не найдено', subtitle:'Измени поисковый запрос или категорию.')
-          : Column(children: [
-              Expanded(
-                child: GridView.builder(
-                  itemCount: pageItems.length,
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 210,
-                    mainAxisSpacing: 14,
-                    crossAxisSpacing: 14,
-                    childAspectRatio: .67,
-                  ),
-                  itemBuilder: (_, i) => MediaCard(
-                    item: pageItems[i],
-                    onTap: () => openDetails(pageItems[i]),
-                  ),
-                ),
+          : GridView.builder(
+              itemCount: items.length,
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 210, mainAxisSpacing: 14, crossAxisSpacing: 14, childAspectRatio: .67,
               ),
-              if (totalPages > 1) ...[
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    IconButton(
-                      tooltip: 'Предыдущая страница',
-                      onPressed: safePage > 0
-                          ? () => setState(() => catalogPage = safePage - 1)
-                          : null,
-                      icon: const Icon(Icons.chevron_left),
-                    ),
-                    Text(
-                      'Страница ${safePage + 1} из $totalPages',
-                      style: const TextStyle(color: Colors.white70),
-                    ),
-                    IconButton(
-                      tooltip: 'Следующая страница',
-                      onPressed: safePage + 1 < totalPages
-                          ? () => setState(() => catalogPage = safePage + 1)
-                          : null,
-                      icon: const Icon(Icons.chevron_right),
-                    ),
-                  ],
-                ),
-              ],
-            ]),
-        ),
+              itemBuilder: (_, i) => MediaCard(item: items[i], onTap: () => openDetails(items[i])),
+            )),
       ]),
     );
   }
