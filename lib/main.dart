@@ -42,7 +42,6 @@ class EliKKKApp extends StatelessWidget {
   }
 }
 
-// Firebase Authentication — реальная авторизация пользователей.
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
@@ -319,7 +318,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
   );
 }
 
-// Статусы и демонстрационный каталог.
 const Map<String, List<String>> statuses = {
   'Фильм': ['Не смотрел', 'Буду смотреть', 'Посмотрел'],
   'Сериал': ['Не смотрел', 'Буду смотреть', 'Смотрю', 'Посмотрел'],
@@ -343,30 +341,6 @@ class MediaItem {
   );
 }
 
-final List<MediaItem> mediaItems = [
-  MediaItem(id:'interstellar', title:'Интерстеллар', category:'Фильм', year:'2014', genre:'Фантастика',
-    description:'Путешествие через космос в поисках нового дома для человечества.',
-    imageUrl:'https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg', status:'Не смотрел'),
-  MediaItem(id:'inception', title:'Начало', category:'Фильм', year:'2010', genre:'Фантастика, триллер',
-    description:'История о проникновении в сны и управлении сознанием.',
-    imageUrl:'https://image.tmdb.org/t/p/w500/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg', status:'Не смотрел'),
-  MediaItem(id:'dune', title:'Дюна', category:'Книга', year:'1965', genre:'Фантастика',
-    description:'Эпическая история о пустынной планете Арракис.',
-    imageUrl:'https://covers.openlibrary.org/b/isbn/9780441172719-L.jpg', status:'Не читал'),
-  MediaItem(id:'1984', title:'1984', category:'Книга', year:'1949', genre:'Антиутопия',
-    description:'Роман о тоталитарном обществе и контроле над человеком.',
-    imageUrl:'https://covers.openlibrary.org/b/isbn/9780451524935-L.jpg', status:'Не читал'),
-  MediaItem(id:'witcher3', title:'Ведьмак 3', category:'Игра', year:'2015', genre:'RPG',
-    description:'Приключения Геральта в огромном фэнтезийном мире.',
-    imageUrl:'https://cdn.cloudflare.steamstatic.com/steam/apps/292030/library_600x900.jpg', status:'Не играл'),
-  MediaItem(id:'cyberpunk2077', title:'Cyberpunk 2077', category:'Игра', year:'2020', genre:'RPG',
-    description:'Футуристическая ролевая игра в Найт-Сити.',
-    imageUrl:'https://cdn.cloudflare.steamstatic.com/steam/apps/1091500/library_600x900.jpg', status:'Не играл'),
-  MediaItem(id:'breakingbad', title:'Во все тяжкие', category:'Сериал', year:'2008', genre:'Криминал, драма',
-    description:'Учитель химии начинает опасный бизнес, чтобы обеспечить будущее своей семьи.',
-    imageUrl:'https://image.tmdb.org/t/p/w500/ggFHVNu6YYI5L9pCfOacjizRGt.jpg', status:'Не смотрел'),
-];
-
 class HomeScreen extends StatefulWidget {
   final User user;
   const HomeScreen({super.key, required this.user});
@@ -378,6 +352,7 @@ class _HomeScreenState extends State<HomeScreen> {
   int tab = 0;
   bool loadingStatuses = true;
   final Map<String, String> userStatuses = {};
+  List<MediaItem> mediaItems = [];
 
   @override
   void initState() {
@@ -387,16 +362,46 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadStatuses() async {
     try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('users').doc(widget.user.uid).collection('library').get();
-      for (final doc in snapshot.docs) {
+      final catalogSnapshot =
+          await FirebaseFirestore.instance.collection('catalog').get();
+
+      final loadedItems = <MediaItem>[];
+      for (final doc in catalogSnapshot.docs) {
+        final data = doc.data();
+        final category = data['category'] as String? ?? '';
+        if (!statuses.containsKey(category)) continue;
+
+        loadedItems.add(MediaItem(
+          id: (data['id'] as String?) ?? doc.id,
+          title: (data['title'] as String?) ?? 'Без названия',
+          category: category,
+          year: data['year']?.toString() ?? '',
+          genre: (data['genre'] as String?) ?? '',
+          description: (data['description'] as String?) ?? '',
+          imageUrl: (data['imageUrl'] as String?) ?? '',
+          status: statuses[category]!.first,
+        ));
+      }
+
+      final librarySnapshot = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.user.uid)
+          .collection('library')
+          .get();
+
+      for (final doc in librarySnapshot.docs) {
         final value = doc.data()['status'];
         if (value is String) userStatuses[doc.id] = value;
       }
+
+      loadedItems.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+      mediaItems = loadedItems;
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Не удалось загрузить библиотеку: ${firebaseErrorMessage(e)}')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Не удалось загрузить данные: ${firebaseErrorMessage(e)}')),
+        );
+      }
     } finally {
       if (mounted) setState(() => loadingStatuses = false);
     }
@@ -576,8 +581,10 @@ class MediaCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(child: Container(
           width: double.infinity, color: const Color(0xFF252535), padding: const EdgeInsets.all(7),
-          child: Image.network(item.imageUrl, fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.image_not_supported_outlined, size: 38, color: Colors.white54))),
+          child: item.imageUrl.isEmpty
+              ? const Center(child: Icon(Icons.image_not_supported_outlined, size: 38, color: Colors.white54))
+              : Image.network(item.imageUrl, fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.image_not_supported_outlined, size: 38, color: Colors.white54))),
         )),
         Padding(
           padding: const EdgeInsets.fromLTRB(11, 9, 11, 10),
@@ -638,8 +645,10 @@ class _MediaDetailsScreenState extends State<MediaDetailsScreen> {
               borderRadius: BorderRadius.circular(18),
               child: Container(
                 height: 360, width: 245, color: const Color(0xFF252535), padding: const EdgeInsets.all(5),
-                child: Image.network(item.imageUrl, fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported, size: 60)),
+                child: item.imageUrl.isEmpty
+                    ? const Icon(Icons.image_not_supported, size: 60)
+                    : Image.network(item.imageUrl, fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported, size: 60)),
               ),
             )),
             const SizedBox(height: 23),
