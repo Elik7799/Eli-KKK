@@ -5,7 +5,6 @@ const path = require("path");
 const { initializeApp, cert } = require("firebase-admin/app");
 const { getFirestore } = require("firebase-admin/firestore");
 
-// Получаем путь к секретному ключу из команды запуска
 const keyPath = process.argv[2];
 
 if (!keyPath) {
